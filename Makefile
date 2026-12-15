@@ -4,7 +4,7 @@
 
 .PHONY: help
 help:
-	@echo 'usage: make [changelog|clean|commit|superclean|test]'
+	@echo 'usage: make [changelog|clean|commit|superclean|test|test-creator]'
 
 
 .PHONY: commit
@@ -110,6 +110,22 @@ $(eval $(call TEST_RULE, tool-commit-use-docker, commit USE_DOCKER=1))
 $(eval $(call TEST_RULE, tool-commit-use-podman, commit USE_PODMAN=1))
 $(eval $(call TEST_RULE, tool-help))
 $(eval $(call TEST_RULE, tool-superclean, superclean))
+
+
+# Test the python-build Creator, a BareScript application - TEST='name' runs one test
+.PHONY: test-creator
+test-creator: build/venv-creator.build
+	build/venv-creator/$(VENV_BIN)/bare -d -m creator/test/runTests.bare$(if $(TEST), -v vUnittestTest "'$(TEST)'")
+	build/venv-creator/$(VENV_BIN)/bare -x -m creator/*.bare creator/test/test*.bare
+	build/venv-creator/$(VENV_BIN)/bare -s -m creator/test/runTests.bare
+
+test: test-creator
+
+
+build/venv-creator.build:
+	python3 -m venv --without-pip build/venv-creator
+	python3 -m pip --python build/venv-creator -q install --progress-bar off bare-script
+	touch $@
 
 
 .PHONY: changelog

@@ -1,5 +1,7 @@
 # python-build
 
+[![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
+
 **python-build** is a lightweight GNU Make-based build system for best-practice Python package
 development.
 
@@ -14,10 +16,17 @@ development.
 - Publish the package to [PyPI](https://pypi.org/)
 - Publish documentation to [GitHub Pages](https://pages.github.com/)
 
+python-build packages are [Responsibly Maintained](https://craigahobbs.github.io/responsible-maintenance/)
+by default: `make commit` fails below 100% branch coverage and on any pylint message, the test
+runner is Python's own, and the build's few development dependencies are kept at their latest
+versions. See [Responsible Maintenance](#responsible-maintenance).
+
 
 ## Contents
 
+- [The python-build Creator](#the-python-build-creator)
 - [Project Setup](#project-setup)
+- [Responsible Maintenance](#responsible-maintenance)
 - [Coding Agents](#coding-agents)
 - [Make Targets](#make-targets)
 - [Make Options](#make-options)
@@ -25,6 +34,20 @@ development.
 - [Extending python-build](#extending-python-build)
 - [Makefile.tool](#makefiletool)
 - [Make Tips and Tricks](#make-tips-and-tricks)
+
+
+## The python-build Creator
+
+[The python-build Creator](https://craigahobbs.github.io/python-build/creator/) creates a new
+python-build Python package project from your specification. It creates a package with a documented
+API, a command-line application, or both. Fill in its form - the author, the package name, a
+description, and a specification of what the package does - and download the project archive: the
+Makefile, `pyproject.toml`, README, license, and `SPEC.md`. The project's first `make commit` has
+[Claude Code](https://claude.com/product/claude-code#featureTerminal) write the package and its unit
+tests from the specification, and then runs the tests, lint, and coverage.
+
+The project is [Responsibly Maintained](#responsible-maintenance) from its first commit, and it
+bundles the python-build [skill](#coding-agents) for the coding agents that work on it.
 
 
 ## Project Setup
@@ -92,6 +115,30 @@ __pycache__/
 Notice that "Makefile.base" and "pylintrc" are ignored because they are downloaded by the Makefile.
 
 
+## Responsible Maintenance
+
+[Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/) is four project
+aspirations - 100% unit test coverage, minimize total dependencies, pedantic static analysis, and
+delete unused code. A python-build package starts at the limit of each one the build can enforce:
+
+- **100% unit test coverage** - [make cover](#cover) measures branch coverage and fails below 100%.
+- **Minimize total dependencies** - tests run with Python's built-in unittest. The build installs
+  only coverage and pylint (and Sphinx, if you document with it) into a virtual environment that is
+  separate from your package's own dependencies. Each is pinned to its latest release series.
+- **Pedantic static analysis** - [make lint](#lint) runs pylint on all source, tests included, and
+  fails on any message.
+- **Delete unused code** - the coverage and lint gates find it; deleting it is up to you.
+
+Keep it that way: don't lower the coverage threshold, don't disable pylint messages wholesale, and
+keep your package's runtime dependencies at or near zero.
+
+If your package is Responsibly Maintained, add the badge to its README:
+
+~~~ markdown
+[![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
+~~~
+
+
 ## Coding Agents
 
 [CLAUDE.md](CLAUDE.md) is for coding agents working **in this repository**.
@@ -99,6 +146,12 @@ Notice that "Makefile.base" and "pylintrc" are ignored because they are download
 [SKILL.md](SKILL.md) is for agents working in **downstream** python-build packages. Load it from
 `../python-build/SKILL.md` if that file exists, otherwise from the raw source
 [https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md).
+
+The skill covers the build workflow and three procedures an agent can be asked for by name: the
+**profile-guided optimization loop**, the **simplification loop**, and the **pre-publish work**. It
+pairs with the
+[Responsible Maintenance skill](https://craigahobbs.github.io/responsible-maintenance/SKILL.md),
+which states the aspirations the build enforces.
 
 Consumer `CLAUDE.md` files should point at those locations and keep only package-specific
 contracts locally.

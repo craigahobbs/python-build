@@ -1,0 +1,444 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/python-build/blob/main/LICENSE
+
+include 'creator.bare'
+include 'creatorUtil.bare'
+
+
+#
+# The python-build Creator - the creator application and its Python package project types. A project has a
+# documented API ("api"), a command-line application ("main"), or both.
+#
+
+
+# The python-build Creator main entry point
+async function creatorPythonMain():
+    creatorMain(creatorPythonApp)
+endfunction
+
+
+# Create a Python project model - "api" and "main" are bound by the project type
+function creatorPythonProject(api, main, values, skillText, mtime):
+    author = objectGet(values, 'author')
+    github = objectGet(values, 'github')
+    package = objectGet(values, 'package')
+    description = objectGet(values, 'description')
+    module = stringReplace(package, '-', '_')
+    moduleDir = 'src/' + module + '/'
+    license = creatorLicenseLines(github, package)
+
+    # The package is generated when its first generated module doesn't exist
+    target = moduleDir + if(api, module, 'main') + '.py'
+    files = [ \
+        ['.gitignore', creatorText([ \
+            '/.coverage', '/Makefile.base', '/build/', '/dist/', '/pylintrc', '/src/*.egg-info/', '__pycache__/' \
+        ])], \
+        ['CLAUDE.md', creatorPythonFileCLAUDE(package, description, module, target, api, main)], \
+        ['LICENSE', creatorFileLICENSE(author, datetimeYear(mtime))], \
+        ['Makefile', creatorPythonFileMakefile(license, target, api)], \
+        ['pyproject.toml', creatorPythonFilePyproject(author, objectGet(values, 'email'), github, package, description, module, main)], \
+        ['README.md', creatorPythonFileREADME(github, package, description, api)], \
+        ['.claude/skills/python-build/SKILL.md', skillText], \
+        ['src/__init__.py', ''], \
+        ['src/tests/__init__.py', ''] \
+    ]
+    generated = []
+    testPaths = []
+    if api:
+        arrayPush(files, \
+            ['doc/conf.py', creatorPythonFileConf(author, github, package, module, datetimeYear(mtime))], \
+            ['doc/index.md', creatorPythonFileIndex()] \
+        )
+        arrayPush(generated, moduleDir + '__init__.py', target, 'src/tests/test_' + module + '.py', 'doc/reference.md')
+        arrayPush(testPaths, 'src/tests/test_' + module + '.py')
+    else:
+        arrayPush(files, [moduleDir + '__init__.py', ''])
+    endif
+    if main:
+        arrayPush(files, [moduleDir + '__main__.py', creatorPythonFileMain(license, package)])
+        arrayPush(generated, moduleDir + 'main.py', 'src/tests/test_main.py')
+        arrayPush(testPaths, 'src/tests/test_main.py')
+    endif
+    arrayPush(files, ['SPEC.md', creatorPythonFileSPEC(license, values, module, moduleDir, testPaths, api, main)])
+    return creatorProject(package, files, mtime, generated, \
+        'runs the tests, lint, ' + if(api, 'documentation, ', '') + 'and coverage.')
+endfunction
+
+
+function creatorPythonFileCLAUDE(package, description, module, target, api, main):
+    lines = [ \
+        '# CLAUDE.md', \
+        '', \
+        'Notes for coding agents working in this repository.', \
+        '', \
+        '## Project overview', \
+        '', \
+        package + ' is a Python ' + \
+            if(!api, 'command-line application', if(main, 'package and command-line application', 'package')) + '. ' + description, \
+        '', \
+        'The package specification is `SPEC.md`. The package is `src/' + module + '/` and its unit tests are in', \
+        '`src/tests/`.' + if(api, ' The API documentation is in `doc/`.', ''), \
+        '', \
+        '## python-build', \
+        '', \
+        'This is a [python-build](https://github.com/craigahobbs/python-build#readme) package. Read the python-build', \
+        'skill, `.claude/skills/python-build/SKILL.md`, before running tests, lint, or coverage, changing the Makefile,', \
+        'adding or upgrading a dependency, optimizing or simplifying the code, or preparing a release. The Makefile', \
+        'downloads python-build\'s `Makefile.base` on first use.', \
+        '', \
+        '- `make commit` - run the tests, lint, ' + if(api, 'documentation, ', '') + 'and coverage; the gate before committing', \
+        '- `make test` - run the unit tests (`TEST=tests.test_module.TestClass.test_name` runs one test)', \
+        '- `make lint` - run the static analysis' \
+    ]
+    if api:
+        arrayPush(lines, '- `make doc` - build the API documentation and run its doctests')
+    endif
+    arrayExtend(lines, [ \
+        '- `make cover` - run the unit tests with coverage', \
+        '- `make clean` - remove the build directory and the downloaded python-build files', \
+        '', \
+        '`make` generates `' + target + '` with Claude Code when it does not exist -', \
+        'inside a coding agent, create it before running `make`.', \
+        '', \
+        '## Responsible Maintenance', \
+        '', \
+        'This project follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/): 100%', \
+        'unit test coverage, minimal total dependencies, pedantic static analysis, and no unused code. The python-build', \
+        'skill says how each is carried out here.', \
+        '', \
+        '- The unit tests must pass with 100% branch coverage - `make cover` fails otherwise.', \
+        '- The package has no runtime dependencies. Do not add a dependency without the user\'s agreement.', \
+        '- `make lint` must report nothing.', \
+        '- Delete unused code, and its tests.' \
+    ])
+    return creatorText(lines)
+endfunction
+
+
+function creatorPythonFileMakefile(license, target, api):
+    lines = [ \
+        '# ' + arrayGet(license, 0), \
+        '# ' + arrayGet(license, 1), \
+        '', \
+        '', \
+        '# Download python-build', \
+        'PYTHON_BUILD_DIR ?= ../python-build', \
+        'define WGET', \
+        'ifeq \'$$(wildcard $(notdir $(1)))\' \'\'', \
+        '$$(info Downloading $(notdir $(1)))', \
+        '$$(shell [ -f $(PYTHON_BUILD_DIR)/$(notdir $(1)) ] && cp $(PYTHON_BUILD_DIR)/$(notdir $(1)) . || $(call WGET_CMD, $(1)))', \
+        'endif', \
+        'endef', \
+        'WGET_CMD = if command -v wget >/dev/null 2>&1; then wget -q -c $(1); else curl -f -Os $(1); fi', \
+        '$(eval $(call WGET, https://craigahobbs.github.io/python-build/Makefile.base))', \
+        '$(eval $(call WGET, https://craigahobbs.github.io/python-build/pylintrc))', \
+        '', \
+        '' \
+    ]
+    if api:
+        arrayPush(lines, '# Sphinx documentation directory', 'SPHINX_DOC := doc', '', '')
+    endif
+    arrayPush(lines, '# Include python-build', 'include Makefile.base', '', '')
+    if !api:
+        arrayPush(lines, \
+            '# Disable pylint docstring warnings', \
+            'PYLINT_ARGS := $(PYLINT_ARGS) --disable=missing-class-docstring --disable=missing-function-docstring ' + \
+                '--disable=missing-module-docstring', \
+            '', \
+            '' \
+        )
+    endif
+    arrayPush(lines, 'clean:', '\trm -rf Makefile.base pylintrc', '', '')
+    arrayExtend(lines, creatorMakefileAgentLines(target))
+    arrayPush(lines, \
+        '', \
+        '', \
+        '# The package is generated before it is installed in the virtual environment', \
+        '$(DEFAULT_VENV_BUILD): | ' + target \
+    )
+    return creatorText(lines)
+endfunction
+
+
+function creatorPythonFilePyproject(author, email, github, package, description, module, main):
+    lines = [ \
+        '[build-system]', \
+        'requires = ["setuptools"]', \
+        'build-backend = "setuptools.build_meta"', \
+        '', \
+        '[project]', \
+        'name = "' + package + '"', \
+        'version = "0.9.0"', \
+        'description = ' + jsonStringify(description), \
+        'readme = "README.md"', \
+        'license = "MIT"', \
+        'keywords = ["' + package + '"]', \
+        'authors = [', \
+        '    {name = ' + jsonStringify(author) + ', email = ' + jsonStringify(email) + '}', \
+        ']', \
+        'classifiers = [', \
+        '    "Development Status :: 5 - Production/Stable",' \
+    ]
+    if main:
+        arrayPush(lines, '    "Environment :: Console",')
+    endif
+    arrayExtend(lines, [ \
+        '    "Intended Audience :: Developers",', \
+        '    "Operating System :: OS Independent",', \
+        '    "Programming Language :: Python :: 3",', \
+        '    "Programming Language :: Python :: 3.11",', \
+        '    "Programming Language :: Python :: 3.12",', \
+        '    "Programming Language :: Python :: 3.13",', \
+        '    "Programming Language :: Python :: 3.14",', \
+        '    "Programming Language :: Python :: 3.15",', \
+        '    "Topic :: Utilities"', \
+        ']', \
+        '', \
+        '[project.urls]', \
+        'Homepage = "https://github.com/' + github + '/' + package + '"', \
+        '' \
+    ])
+    if main:
+        arrayPush(lines, '[project.scripts]', package + ' = "' + module + '.main:main"', '')
+    endif
+    arrayPush(lines, '[tool.setuptools]', 'package-dir = {"" = "src"}', 'packages = ["' + module + '"]')
+    return creatorText(lines)
+endfunction
+
+
+function creatorPythonFileREADME(github, package, description, api):
+    lines = [ \
+        '# ' + package, \
+        '', \
+        '[![PyPI - Status](https://img.shields.io/pypi/status/' + package + ')](https://pypi.org/project/' + package + '/)', \
+        '[![PyPI](https://img.shields.io/pypi/v/' + package + ')](https://pypi.org/project/' + package + '/)', \
+        '[![GitHub](https://img.shields.io/github/license/' + github + '/' + package + ')]' + \
+            '(https://github.com/' + github + '/' + package + '/blob/main/LICENSE)', \
+        '[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/' + package + ')](https://pypi.org/project/' + package + '/)', \
+        creatorBadgeResponsible, \
+        '', \
+        description, \
+        '', \
+        '' \
+    ]
+    if api:
+        arrayPush(lines, \
+            '## Links', \
+            '', \
+            '- [API Documentation](https://' + github + '.github.io/' + package + '/)', \
+            '- [Source code](https://github.com/' + github + '/' + package + ')', \
+            '', \
+            '' \
+        )
+    endif
+    arrayPush(lines, \
+        '## Development', \
+        '', \
+        'This package is developed using [python-build](https://github.com/craigahobbs/python-build#readme).' \
+    )
+    return creatorText(lines)
+endfunction
+
+
+# The Sphinx documentation configuration file
+function creatorPythonFileConf(author, github, package, module, year):
+    return creatorText([ \
+        '# Configuration file for the Sphinx documentation builder', \
+        '# https://www.sphinx-doc.org/en/master/usage/configuration.html', \
+        '', \
+        'import os', \
+        'import re', \
+        '', \
+        '', \
+        '# -- Project information -----------------------------------------------------', \
+        '', \
+        'project = \'' + package + '\'', \
+        'copyright = ' + jsonStringify(year + ', ' + author), \
+        'author = ' + jsonStringify(author), \
+        '', \
+        '# The full version, including alpha/beta/rc tags', \
+        'with open(os.path.join(os.path.abspath(os.path.dirname(__file__)), \'..\', \'pyproject.toml\'), ' + \
+            'encoding=\'utf-8\') as pyproject_file:', \
+        '    release = re.search(r\'version\\s*=\\s*"(\\S+)"\', pyproject_file.read()).group(1)', \
+        '', \
+        '', \
+        '# -- General configuration ---------------------------------------------------', \
+        '', \
+        'extensions = [', \
+        '    \'sphinx.ext.autodoc\',', \
+        '    \'sphinx.ext.autosectionlabel\',', \
+        '    \'sphinx.ext.doctest\',', \
+        '    \'sphinx.ext.intersphinx\',', \
+        '    \'sphinx.ext.githubpages\',', \
+        '    \'myst_parser\'', \
+        ']', \
+        'exclude_patterns = [\'_build\', \'Thumbs.db\', \'.DS_Store\']', \
+        '', \
+        '', \
+        '# -- Options for HTML output -------------------------------------------------', \
+        '', \
+        'html_theme = \'alabaster\'', \
+        'html_theme_options = {', \
+        '    \'canonical_url\': \'https://' + github + '.github.io/' + package + '/\',', \
+        '    \'description\': \'' + package + '\',', \
+        '    \'fixed_sidebar\': True,', \
+        '    \'github_user\': \'' + github + '\',', \
+        '    \'github_repo\': \'' + package + '\',', \
+        '    \'show_powered_by\': False', \
+        '}', \
+        '', \
+        '# Remove links to the reST source', \
+        'html_show_sourcelink = False', \
+        '', \
+        '', \
+        '# -- Extension configuration -------------------------------------------------', \
+        '', \
+        'autosectionlabel_prefix_document = True', \
+        'autosectionlabel_maxdepth = 2', \
+        '', \
+        'doctest_global_setup = \'import ' + module + '\'', \
+        '', \
+        'intersphinx_mapping = {', \
+        '    \'python\': (\'https://docs.python.org/3\', None)', \
+        '}' \
+    ])
+endfunction
+
+
+# The Sphinx documentation index - the README and the API reference
+function creatorPythonFileIndex():
+    return creatorText([ \
+        '~~~ {include} ../README.md', \
+        '~~~', \
+        '', \
+        '~~~ {toctree}', \
+        ':maxdepth: 2', \
+        ':hidden:', \
+        '', \
+        'reference', \
+        '~~~' \
+    ])
+endfunction
+
+
+# The package's top-level script environment - "python3 -m <module>" runs the command-line application
+function creatorPythonFileMain(license, package):
+    return creatorText([ \
+        '# ' + arrayGet(license, 0), \
+        '# ' + arrayGet(license, 1), \
+        '', \
+        '"""', \
+        package + ' top-level script environment', \
+        '"""', \
+        '', \
+        'from .main import main', \
+        '', \
+        '', \
+        'if __name__ == \'__main__\': # pragma: no cover', \
+        '    main()' \
+    ])
+endfunction
+
+
+function creatorPythonFileSPEC(license, values, module, moduleDir, testPaths, api, main):
+    package = objectGet(values, 'package')
+    lines = []
+    if api:
+        arrayExtend(lines, [ \
+            '- Implement the package\'s API in `' + moduleDir + module + '.py`, and import its public names in', \
+            '  `' + moduleDir + '__init__.py`. Give every module, class, and function a docstring - document arguments', \
+            '  and return values in Sphinx field-list form (`:param`, `:returns:`).', \
+            '- Document the API in `doc/reference.md` - a "# Reference" page with a section and an autodoc directive', \
+            '  for every public name. `make doc` builds it, with warnings as errors, and runs its doctests:', \
+            '', \
+            '  ```', \
+            '  ## sum_numbers', \
+            '', \
+            '  ~~~ {eval-rst}', \
+            '  .. autofunction:: ' + module + '.sum_numbers', \
+            '  ~~~', \
+            '  ```', \
+            '' \
+        ])
+    endif
+    if main:
+        arrayExtend(lines, [ \
+            '- Implement the command-line application in `' + moduleDir + 'main.py` - a `main(argv=None)` function', \
+            '  that parses its arguments with `argparse` (`prog=\'' + package + '\'`). `' + moduleDir + '__main__.py`', \
+            '  and the `' + package + '` command (`pyproject.toml`) call it.', \
+            '- `argparse` colors its help text on Python 3.14 and later - pass `color=False` there', \
+            '  (`if sys.version_info >= (3, 14): # pragma: no cover`) so that its output is the same on every Python.' \
+        ])
+    endif
+    arrayPush(lines, \
+        '- Write unit tests in ' + creatorPathsText(testPaths) + ' with `unittest` - every', \
+        '  important and reasonably possible case, with 100% branch coverage.' \
+    )
+    if main:
+        arrayPush(lines, '- Test `main` by calling it with an argument list, with `sys.stdout` and `sys.stderr` patched.')
+    endif
+    arrayPush(lines, \
+        '- Begin every source file with the license header:', \
+        '', \
+        '  ```', \
+        '  # ' + arrayGet(license, 0), \
+        '  # ' + arrayGet(license, 1), \
+        '  ```', \
+        '' \
+    )
+    if api:
+        arrayPush(lines, \
+            '- Follow the license header of every unit test file with this line - unit tests need no docstrings:', \
+            '', \
+            '  ```', \
+            '  # pylint: disable=missing-class-docstring, missing-function-docstring, missing-module-docstring', \
+            '  ```', \
+            '' \
+        )
+    endif
+    return creatorFileSPEC(package, objectGet(values, 'description'), objectGet(values, 'spec'), 'python-build', lines)
+endfunction
+
+
+# The Python project types
+creatorPythonTypePackage = { \
+    'name': 'package', \
+    'title': 'Python Package', \
+    'description': 'A Python package - an API with unit tests, 100% branch coverage, static analysis, and ' + \
+        '[Sphinx](https://www.sphinx-doc.org/) API documentation - publishable to [PyPI](https://pypi.org/)', \
+    'fields': creatorPackageFields('what the package does - its API and behavior'), \
+    'validate': creatorPackageValidate, \
+    'project': systemPartial(creatorPythonProject, true, false) \
+}
+creatorPythonTypeApplication = { \
+    'name': 'application', \
+    'title': 'Python Command-Line Application', \
+    'description': 'A Python command-line application with unit tests, 100% branch coverage, and static analysis - ' + \
+        'publishable to [PyPI](https://pypi.org/)', \
+    'fields': creatorPackageFields('what the application does - its arguments, behavior, and output'), \
+    'validate': creatorPackageValidate, \
+    'project': systemPartial(creatorPythonProject, false, true) \
+}
+creatorPythonTypePackageApplication = { \
+    'name': 'packageApplication', \
+    'title': 'Python Package and Command-Line Application', \
+    'description': 'A Python package with both a documented API and a command-line application', \
+    'fields': creatorPackageFields('what the package and its application do - the API, and the application\'s arguments and output'), \
+    'validate': creatorPackageValidate, \
+    'project': systemPartial(creatorPythonProject, true, true) \
+}
+
+
+# The python-build Creator application
+creatorPythonApp = { \
+    'id': 'pythonBuildCreator', \
+    'title': 'The python-build Creator', \
+    'intro': 'The python-build Creator generates a ' + \
+        '[python-build](https://github.com/craigahobbs/python-build#readme) Python package project from your ' + \
+        'specification. Choose a project type, fill in its form, and download the project archive. Its Makefile ' + \
+        'has [Claude Code](https://claude.com/product/claude-code#featureTerminal) write the code. The project is ' + \
+        '[Responsibly Maintained](https://craigahobbs.github.io/responsible-maintenance/) from its first commit.', \
+    'howItWorks': creatorHowItWorks('python-build', 'the tests, lint, and coverage'), \
+    'skill': 'python-build', \
+    'types': [creatorPythonTypePackage, creatorPythonTypeApplication, creatorPythonTypePackageApplication] \
+}

@@ -1,0 +1,470 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/python-build/blob/main/LICENSE
+
+include <unittest.bare>
+include <unittestMock.bare>
+include '../creatorPython.bare'
+
+
+# The form values of a valid package
+testCreatorPythonValues = { \
+    'author': 'Jane "JD" Doe', \
+    'email': 'janedoe@example.com', \
+    'github': 'janedoe', \
+    'package': 'my-package', \
+    'description': 'Sum "numbers" quickly.', \
+    'spec': 'Sum numbers.\nNo numbers sum to zero.' \
+}
+testCreatorPythonNow = datetimeISOParse('2026-09-29T12:00:00Z')
+testCreatorPythonLicense = ['Licensed under the MIT License', 'https://github.com/janedoe/my-package/blob/main/LICENSE']
+
+
+# Helper to create a project type's project - returns the project with its file texts by project path, "texts"
+function testCreatorPythonCreate(type):
+    projectFn = objectGet(type, 'project')
+    project = projectFn(testCreatorPythonValues, '# Skill\n', testCreatorPythonNow)
+    texts = {}
+    names = []
+    for file in objectGet(project, 'files'):
+        unittestEqual(objectGet(file, 'mtime'), testCreatorPythonNow)
+        name = stringSlice(objectGet(file, 'name'), stringLength('my-package/'))
+        arrayPush(names, name)
+        objectSet(texts, name, objectGet(file, 'bytes'))
+    endfor
+    objectSet(project, 'names', names)
+    objectSet(project, 'texts', texts)
+    return project
+endfunction
+
+
+# Helper to test that a text has every one of the texts
+function testCreatorPythonHas(text, parts):
+    for part in parts:
+        unittestEqual(if(stringIndexOf(text, part) >= 0, part, null), part)
+    endfor
+endfunction
+
+
+# Helper to test that a text has none of the texts
+function testCreatorPythonHasNot(text, parts):
+    for part in parts:
+        unittestEqual(stringIndexOf(text, part), -1)
+    endfor
+endfunction
+
+
+async function testCreatorPythonMain():
+    unittestMockAll()
+    creatorPythonMain()
+    calls = unittestMockEnd()
+    unittestDeepEqual(arrayGet(calls, 0), ['documentSetTitle', ['The python-build Creator']])
+    unittestDeepEqual(arraySlice(calls, 3, 6), [ \
+        ['markdownPrint', ["| [Python\u00a0Package](#var.vType='package') | " + \
+            objectGet(creatorPythonTypePackage, 'description') + ' |']], \
+        ['markdownPrint', ["| [Python\u00a0Command\\-\u2060Line\u00a0Application](#var.vType='application') | " + \
+            objectGet(creatorPythonTypeApplication, 'description') + ' |']], \
+        ['markdownPrint', ["| [Python\u00a0Package\u00a0and\u00a0Command\\-\u2060Line\u00a0Application](#var.vType='packageApplication') | " + \
+            objectGet(creatorPythonTypePackageApplication, 'description') + ' |']] \
+    ])
+    unittestDeepEqual(arrayGet(calls, 6), ['markdownPrint', [ \
+        '', \
+        '## How It Works', \
+        '', \
+        creatorHowItWorks('python-build', 'the tests, lint, and coverage'), \
+        '', \
+        '## History' \
+    ]])
+    unittestEqual(arrayLength(calls), 8)
+endfunction
+unittestRunTest('testCreatorPythonMain')
+
+
+function testCreatorPythonApp():
+    unittestEqual(objectGet(creatorPythonApp, 'id'), 'pythonBuildCreator')
+    unittestEqual(objectGet(creatorPythonApp, 'skill'), 'python-build')
+    names = []
+    for type in objectGet(creatorPythonApp, 'types'):
+        arrayPush(names, objectGet(type, 'name'))
+        unittestEqual(objectGet(type, 'validate'), creatorPackageValidate)
+        unittestEqual(arrayLength(objectGet(type, 'fields')), 6)
+    endfor
+    unittestDeepEqual(names, ['package', 'application', 'packageApplication'])
+endfunction
+unittestRunTest('testCreatorPythonApp')
+
+
+function testCreatorPythonProjectPackage():
+    project = testCreatorPythonCreate(creatorPythonTypePackage)
+    unittestEqual(objectGet(project, 'id'), 'my-package')
+    unittestDeepEqual(objectGet(project, 'generated'), [ \
+        'src/my_package/__init__.py', \
+        'src/my_package/my_package.py', \
+        'src/tests/test_my_package.py', \
+        'doc/reference.md' \
+    ])
+    unittestEqual(objectGet(project, 'note'), 'The first `make commit` has Claude Code generate `src/my_package/__init__.py`, ' + \
+        '`src/my_package/my_package.py`, `src/tests/test_my_package.py`, and `doc/reference.md` from `SPEC.md`, then ' + \
+        'runs the tests, lint, documentation, and coverage.')
+    unittestDeepEqual(objectGet(project, 'names'), [ \
+        '.gitignore', \
+        'CLAUDE.md', \
+        'LICENSE', \
+        'Makefile', \
+        'pyproject.toml', \
+        'README.md', \
+        '.claude/skills/python-build/SKILL.md', \
+        'src/__init__.py', \
+        'src/tests/__init__.py', \
+        'doc/conf.py', \
+        'doc/index.md', \
+        'SPEC.md' \
+    ])
+    texts = objectGet(project, 'texts')
+    unittestEqual(objectGet(texts, '.gitignore'), \
+        '/.coverage\n/Makefile.base\n/build/\n/dist/\n/pylintrc\n/src/*.egg-info/\n__pycache__/\n')
+    unittestEqual(arrayGet(stringSplitLines(objectGet(texts, 'LICENSE')), 2), 'Copyright (c) 2026 Jane "JD" Doe')
+    unittestEqual(objectGet(texts, '.claude/skills/python-build/SKILL.md'), '# Skill\n')
+    unittestEqual(objectGet(texts, 'src/__init__.py'), '')
+    unittestEqual(objectGet(texts, 'src/tests/__init__.py'), '')
+    unittestEqual(objectGet(texts, 'doc/index.md'), creatorPythonFileIndex())
+    unittestEqual(objectGet(texts, 'doc/conf.py'), creatorPythonFileConf('Jane "JD" Doe', 'janedoe', 'my-package', 'my_package', 2026))
+    unittestEqual(objectGet(texts, 'CLAUDE.md'), \
+        creatorPythonFileCLAUDE('my-package', 'Sum "numbers" quickly.', 'my_package', 'src/my_package/my_package.py', true, false))
+    unittestEqual(objectGet(texts, 'Makefile'), creatorPythonFileMakefile(testCreatorPythonLicense, 'src/my_package/my_package.py', true))
+    unittestEqual(objectGet(texts, 'pyproject.toml'), creatorPythonFilePyproject( \
+        'Jane "JD" Doe', 'janedoe@example.com', 'janedoe', 'my-package', 'Sum "numbers" quickly.', 'my_package', false))
+    unittestEqual(objectGet(texts, 'README.md'), creatorPythonFileREADME('janedoe', 'my-package', 'Sum "numbers" quickly.', true))
+    unittestEqual(objectGet(texts, 'SPEC.md'), creatorPythonFileSPEC( \
+        testCreatorPythonLicense, testCreatorPythonValues, 'my_package', 'src/my_package/', ['src/tests/test_my_package.py'], true, false))
+endfunction
+unittestRunTest('testCreatorPythonProjectPackage')
+
+
+function testCreatorPythonProjectApplication():
+    project = testCreatorPythonCreate(creatorPythonTypeApplication)
+    unittestDeepEqual(objectGet(project, 'generated'), ['src/my_package/main.py', 'src/tests/test_main.py'])
+    unittestEqual(objectGet(project, 'note'), 'The first `make commit` has Claude Code generate `src/my_package/main.py` and ' + \
+        '`src/tests/test_main.py` from `SPEC.md`, then runs the tests, lint, and coverage.')
+    unittestDeepEqual(objectGet(project, 'names'), [ \
+        '.gitignore', \
+        'CLAUDE.md', \
+        'LICENSE', \
+        'Makefile', \
+        'pyproject.toml', \
+        'README.md', \
+        '.claude/skills/python-build/SKILL.md', \
+        'src/__init__.py', \
+        'src/tests/__init__.py', \
+        'src/my_package/__init__.py', \
+        'src/my_package/__main__.py', \
+        'SPEC.md' \
+    ])
+    texts = objectGet(project, 'texts')
+    unittestEqual(objectGet(texts, 'src/my_package/__init__.py'), '')
+    unittestEqual(objectGet(texts, 'src/my_package/__main__.py'), creatorPythonFileMain(testCreatorPythonLicense, 'my-package'))
+    unittestEqual(objectGet(texts, 'CLAUDE.md'), \
+        creatorPythonFileCLAUDE('my-package', 'Sum "numbers" quickly.', 'my_package', 'src/my_package/main.py', false, true))
+    unittestEqual(objectGet(texts, 'Makefile'), creatorPythonFileMakefile(testCreatorPythonLicense, 'src/my_package/main.py', false))
+    unittestEqual(objectGet(texts, 'pyproject.toml'), creatorPythonFilePyproject( \
+        'Jane "JD" Doe', 'janedoe@example.com', 'janedoe', 'my-package', 'Sum "numbers" quickly.', 'my_package', true))
+    unittestEqual(objectGet(texts, 'README.md'), creatorPythonFileREADME('janedoe', 'my-package', 'Sum "numbers" quickly.', false))
+    unittestEqual(objectGet(texts, 'SPEC.md'), creatorPythonFileSPEC( \
+        testCreatorPythonLicense, testCreatorPythonValues, 'my_package', 'src/my_package/', ['src/tests/test_main.py'], false, true))
+endfunction
+unittestRunTest('testCreatorPythonProjectApplication')
+
+
+function testCreatorPythonProjectPackageApplication():
+    project = testCreatorPythonCreate(creatorPythonTypePackageApplication)
+    unittestDeepEqual(objectGet(project, 'generated'), [ \
+        'src/my_package/__init__.py', \
+        'src/my_package/my_package.py', \
+        'src/tests/test_my_package.py', \
+        'doc/reference.md', \
+        'src/my_package/main.py', \
+        'src/tests/test_main.py' \
+    ])
+    unittestDeepEqual(objectGet(project, 'names'), [ \
+        '.gitignore', \
+        'CLAUDE.md', \
+        'LICENSE', \
+        'Makefile', \
+        'pyproject.toml', \
+        'README.md', \
+        '.claude/skills/python-build/SKILL.md', \
+        'src/__init__.py', \
+        'src/tests/__init__.py', \
+        'doc/conf.py', \
+        'doc/index.md', \
+        'src/my_package/__main__.py', \
+        'SPEC.md' \
+    ])
+    texts = objectGet(project, 'texts')
+    unittestEqual(objectGet(texts, 'CLAUDE.md'), \
+        creatorPythonFileCLAUDE('my-package', 'Sum "numbers" quickly.', 'my_package', 'src/my_package/my_package.py', true, true))
+    unittestEqual(objectGet(texts, 'Makefile'), creatorPythonFileMakefile(testCreatorPythonLicense, 'src/my_package/my_package.py', true))
+    unittestEqual(objectGet(texts, 'pyproject.toml'), creatorPythonFilePyproject( \
+        'Jane "JD" Doe', 'janedoe@example.com', 'janedoe', 'my-package', 'Sum "numbers" quickly.', 'my_package', true))
+    unittestEqual(objectGet(texts, 'SPEC.md'), creatorPythonFileSPEC(testCreatorPythonLicense, testCreatorPythonValues, 'my_package', \
+        'src/my_package/', ['src/tests/test_my_package.py', 'src/tests/test_main.py'], true, true))
+endfunction
+unittestRunTest('testCreatorPythonProjectPackageApplication')
+
+
+function testCreatorPythonFileCLAUDE():
+    # A package
+    text = creatorPythonFileCLAUDE('my-package', 'Sum numbers.', 'my_package', 'src/my_package/my_package.py', true, false)
+    lines = stringSplitLines(text)
+    unittestEqual(arrayGet(lines, 0), '# CLAUDE.md')
+    unittestEqual(arrayGet(lines, 6), 'my-package is a Python package. Sum numbers.')
+    unittestEqual(arrayGet(lines, 8), 'The package specification is `SPEC.md`. The package is `src/my_package/` and its unit tests are in')
+    unittestEqual(arrayGet(lines, 9), '`src/tests/`. The API documentation is in `doc/`.')
+    testCreatorPythonHas(text, [ \
+        'skill, `.claude/skills/python-build/SKILL.md`, before running tests', \
+        '\n- `make commit` - run the tests, lint, documentation, and coverage; the gate before committing\n', \
+        '\n- `make lint` - run the static analysis\n- `make doc` - build the API documentation and run its doctests\n', \
+        '\n`make` generates `src/my_package/my_package.py` with Claude Code when it does not exist -\n', \
+        '[Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/)', \
+        '\n- Delete unused code, and its tests.\n' \
+    ])
+
+    # A command-line application
+    text = creatorPythonFileCLAUDE('my-package', 'Sum numbers.', 'my_package', 'src/my_package/main.py', false, true)
+    lines = stringSplitLines(text)
+    unittestEqual(arrayGet(lines, 6), 'my-package is a Python command-line application. Sum numbers.')
+    unittestEqual(arrayGet(lines, 9), '`src/tests/`.')
+    testCreatorPythonHas(text, [ \
+        '\n- `make commit` - run the tests, lint, and coverage; the gate before committing\n', \
+        '\n- `make lint` - run the static analysis\n- `make cover` - run the unit tests with coverage\n', \
+        '\n`make` generates `src/my_package/main.py` with Claude Code when it does not exist -\n' \
+    ])
+    testCreatorPythonHasNot(text, ['make doc', 'doc/'])
+
+    # A package and command-line application
+    text = creatorPythonFileCLAUDE('my-package', 'Sum numbers.', 'my_package', 'src/my_package/my_package.py', true, true)
+    unittestEqual(arrayGet(stringSplitLines(text), 6), 'my-package is a Python package and command-line application. Sum numbers.')
+endfunction
+unittestRunTest('testCreatorPythonFileCLAUDE')
+
+
+function testCreatorPythonFileMakefile():
+    stub = '# Licensed under the MIT License\n# https://github.com/janedoe/my-package/blob/main/LICENSE\n\n\n' + \
+        '# Download python-build\nPYTHON_BUILD_DIR ?= ../python-build\ndefine WGET\n'
+    downloads = '$(eval $(call WGET, https://craigahobbs.github.io/python-build/Makefile.base))\n' + \
+        '$(eval $(call WGET, https://craigahobbs.github.io/python-build/pylintrc))\n\n\n'
+    clean = 'clean:\n\trm -rf Makefile.base pylintrc\n\n\n'
+
+    # With API documentation
+    text = creatorPythonFileMakefile(testCreatorPythonLicense, 'src/my_package/my_package.py', true)
+    unittestEqual(stringStartsWith(text, stub), true)
+    testCreatorPythonHas(text, [ \
+        downloads + '# Sphinx documentation directory\nSPHINX_DOC := doc\n\n\n# Include python-build\ninclude Makefile.base\n\n\n' + \
+            clean + arrayJoin(creatorMakefileAgentLines('src/my_package/my_package.py'), '\n') + '\n\n\n' + \
+            '# The package is generated before it is installed in the virtual environment\n' + \
+            '$(DEFAULT_VENV_BUILD): | src/my_package/my_package.py\n' \
+    ])
+    testCreatorPythonHasNot(text, ['PYLINT_ARGS'])
+    unittestEqual(stringEndsWith(text, '$(DEFAULT_VENV_BUILD): | src/my_package/my_package.py\n'), true)
+
+    # Without API documentation
+    text = creatorPythonFileMakefile(testCreatorPythonLicense, 'src/my_package/main.py', false)
+    unittestEqual(stringStartsWith(text, stub), true)
+    testCreatorPythonHas(text, [ \
+        downloads + '# Include python-build\ninclude Makefile.base\n\n\n# Disable pylint docstring warnings\n' + \
+            'PYLINT_ARGS := $(PYLINT_ARGS) --disable=missing-class-docstring --disable=missing-function-docstring ' + \
+            '--disable=missing-module-docstring\n\n\n' + clean + arrayJoin(creatorMakefileAgentLines('src/my_package/main.py'), '\n') \
+    ])
+    testCreatorPythonHasNot(text, ['SPHINX_DOC'])
+    unittestEqual(stringEndsWith(text, '$(DEFAULT_VENV_BUILD): | src/my_package/main.py\n'), true)
+endfunction
+unittestRunTest('testCreatorPythonFileMakefile')
+
+
+function testCreatorPythonFilePyproject():
+    # With a command-line application
+    text = creatorPythonFilePyproject('Jane "JD" Doe', 'janedoe@example.com', 'janedoe', 'my-package', 'Sum "numbers" quickly.', \
+        'my_package', true)
+    unittestEqual(text, creatorText([ \
+        '[build-system]', \
+        'requires = ["setuptools"]', \
+        'build-backend = "setuptools.build_meta"', \
+        '', \
+        '[project]', \
+        'name = "my-package"', \
+        'version = "0.9.0"', \
+        'description = "Sum \\"numbers\\" quickly."', \
+        'readme = "README.md"', \
+        'license = "MIT"', \
+        'keywords = ["my-package"]', \
+        'authors = [', \
+        '    {name = "Jane \\"JD\\" Doe", email = "janedoe@example.com"}', \
+        ']', \
+        'classifiers = [', \
+        '    "Development Status :: 5 - Production/Stable",', \
+        '    "Environment :: Console",', \
+        '    "Intended Audience :: Developers",', \
+        '    "Operating System :: OS Independent",', \
+        '    "Programming Language :: Python :: 3",', \
+        '    "Programming Language :: Python :: 3.11",', \
+        '    "Programming Language :: Python :: 3.12",', \
+        '    "Programming Language :: Python :: 3.13",', \
+        '    "Programming Language :: Python :: 3.14",', \
+        '    "Programming Language :: Python :: 3.15",', \
+        '    "Topic :: Utilities"', \
+        ']', \
+        '', \
+        '[project.urls]', \
+        'Homepage = "https://github.com/janedoe/my-package"', \
+        '', \
+        '[project.scripts]', \
+        'my-package = "my_package.main:main"', \
+        '', \
+        '[tool.setuptools]', \
+        'package-dir = {"" = "src"}', \
+        'packages = ["my_package"]' \
+    ]))
+
+    # Without a command-line application
+    text = creatorPythonFilePyproject('Jane Doe', 'janedoe@example.com', 'janedoe', 'my-package', 'Sum numbers.', 'my_package', false)
+    testCreatorPythonHas(text, [ \
+        '    "Development Status :: 5 - Production/Stable",\n    "Intended Audience :: Developers",\n', \
+        'Homepage = "https://github.com/janedoe/my-package"\n\n[tool.setuptools]\n' \
+    ])
+    testCreatorPythonHasNot(text, ['Environment :: Console', 'project.scripts'])
+endfunction
+unittestRunTest('testCreatorPythonFilePyproject')
+
+
+function testCreatorPythonFileREADME():
+    badges = [ \
+        '# my-package', \
+        '', \
+        '[![PyPI - Status](https://img.shields.io/pypi/status/my-package)](https://pypi.org/project/my-package/)', \
+        '[![PyPI](https://img.shields.io/pypi/v/my-package)](https://pypi.org/project/my-package/)', \
+        '[![GitHub](https://img.shields.io/github/license/janedoe/my-package)](https://github.com/janedoe/my-package/blob/main/LICENSE)', \
+        '[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/my-package)](https://pypi.org/project/my-package/)', \
+        creatorBadgeResponsible, \
+        '', \
+        'Sum numbers.', \
+        '', \
+        '' \
+    ]
+    development = [ \
+        '## Development', \
+        '', \
+        'This package is developed using [python-build](https://github.com/craigahobbs/python-build#readme).' \
+    ]
+
+    # With API documentation
+    expected = arrayCopy(badges)
+    arrayExtend(expected, [ \
+        '## Links', \
+        '', \
+        '- [API Documentation](https://janedoe.github.io/my-package/)', \
+        '- [Source code](https://github.com/janedoe/my-package)', \
+        '', \
+        '' \
+    ])
+    arrayExtend(expected, development)
+    unittestEqual(creatorPythonFileREADME('janedoe', 'my-package', 'Sum numbers.', true), creatorText(expected))
+
+    # Without API documentation
+    expected = arrayCopy(badges)
+    arrayExtend(expected, development)
+    unittestEqual(creatorPythonFileREADME('janedoe', 'my-package', 'Sum numbers.', false), creatorText(expected))
+endfunction
+unittestRunTest('testCreatorPythonFileREADME')
+
+
+function testCreatorPythonFileConf():
+    text = creatorPythonFileConf('Jane "JD" Doe', 'janedoe', 'my-package', 'my_package', 2026)
+    unittestEqual(arrayLength(stringSplitLines(text)), 58)
+    testCreatorPythonHas(text, [ \
+        "\nproject = 'my-package'\ncopyright = \"2026, Jane \\\"JD\\\" Doe\"\nauthor = \"Jane \\\"JD\\\" Doe\"\n", \
+        "\nwith open(os.path.join(os.path.abspath(os.path.dirname(__file__)), '..', 'pyproject.toml'), encoding='utf-8') " + \
+            "as pyproject_file:\n    release = re.search(r'version\\s*=\\s*\"(\\S+)\"', pyproject_file.read()).group(1)\n", \
+        "\n    'sphinx.ext.githubpages',\n    'myst_parser'\n]\n", \
+        "\n    'canonical_url': 'https://janedoe.github.io/my-package/',\n    'description': 'my-package',\n", \
+        "\n    'github_user': 'janedoe',\n    'github_repo': 'my-package',\n", \
+        "\ndoctest_global_setup = 'import my_package'\n" \
+    ])
+endfunction
+unittestRunTest('testCreatorPythonFileConf')
+
+
+function testCreatorPythonFileIndex():
+    unittestEqual(creatorPythonFileIndex(), \
+        '~~~ {include} ../README.md\n~~~\n\n~~~ {toctree}\n:maxdepth: 2\n:hidden:\n\nreference\n~~~\n')
+endfunction
+unittestRunTest('testCreatorPythonFileIndex')
+
+
+function testCreatorPythonFileMain():
+    unittestEqual(creatorPythonFileMain(testCreatorPythonLicense, 'my-package'), creatorText([ \
+        '# Licensed under the MIT License', \
+        '# https://github.com/janedoe/my-package/blob/main/LICENSE', \
+        '', \
+        '"""', \
+        'my-package top-level script environment', \
+        '"""', \
+        '', \
+        'from .main import main', \
+        '', \
+        '', \
+        "if __name__ == '__main__': # pragma: no cover", \
+        '    main()' \
+    ]))
+endfunction
+unittestRunTest('testCreatorPythonFileMain')
+
+
+function testCreatorPythonFileSPEC():
+    apiParts = [ \
+        "\n- Implement the package's API in `src/my_package/my_package.py`, and import its public names in\n" + \
+            '  `src/my_package/__init__.py`. Give every module, class, and function a docstring', \
+        '\n  ~~~ {eval-rst}\n  .. autofunction:: my_package.sum_numbers\n  ~~~\n', \
+        '\n- Follow the license header of every unit test file with this line - unit tests need no docstrings:\n\n  ```\n' + \
+            '  # pylint: disable=missing-class-docstring, missing-function-docstring, missing-module-docstring\n  ```\n' \
+    ]
+    mainParts = [ \
+        '\n- Implement the command-line application in `src/my_package/main.py` - a `main(argv=None)` function\n' + \
+            "  that parses its arguments with `argparse` (`prog='my-package'`). `src/my_package/__main__.py`\n" + \
+            '  and the `my-package` command (`pyproject.toml`) call it.\n', \
+        '\n  (`if sys.version_info >= (3, 14): # pragma: no cover`) so that its output is the same on every Python.\n', \
+        '\n- Test `main` by calling it with an argument list, with `sys.stdout` and `sys.stderr` patched.\n' \
+    ]
+    licenseParts = [ \
+        '\n- Begin every source file with the license header:\n\n  ```\n  # Licensed under the MIT License\n' + \
+            '  # https://github.com/janedoe/my-package/blob/main/LICENSE\n  ```\n' \
+    ]
+
+    # A package
+    text = creatorPythonFileSPEC(testCreatorPythonLicense, testCreatorPythonValues, 'my_package', 'src/my_package/', \
+        ['src/tests/test_my_package.py'], true, false)
+    unittestEqual(stringStartsWith(text, '# my-package\n\nSum "numbers" quickly.\n\n## Specification\n\n' + \
+        'Sum numbers.\nNo numbers sum to zero.\n\n## Implementation\n\nImplement the package described above:\n\n' + \
+        '- First, read the python-build skill, `.claude/skills/python-build/SKILL.md`, and `CLAUDE.md`.\n' + \
+        "- Implement the package's API in "), true)
+    testCreatorPythonHas(text, apiParts)
+    testCreatorPythonHas(text, licenseParts)
+    testCreatorPythonHas(text, ['\n- Write unit tests in `src/tests/test_my_package.py` with `unittest` - every\n' + \
+        '  important and reasonably possible case, with 100% branch coverage.\n- Begin every source file'])
+    testCreatorPythonHasNot(text, ['argparse', 'main.py'])
+
+    # A command-line application
+    text = creatorPythonFileSPEC(testCreatorPythonLicense, testCreatorPythonValues, 'my_package', 'src/my_package/', \
+        ['src/tests/test_main.py'], false, true)
+    testCreatorPythonHas(text, mainParts)
+    testCreatorPythonHas(text, licenseParts)
+    testCreatorPythonHas(text, ['\n- Write unit tests in `src/tests/test_main.py` with `unittest` - every\n'])
+    testCreatorPythonHasNot(text, ['doc/reference.md', 'pylint', 'my_package.py'])
+
+    # A package and command-line application
+    text = creatorPythonFileSPEC(testCreatorPythonLicense, testCreatorPythonValues, 'my_package', 'src/my_package/', \
+        ['src/tests/test_my_package.py', 'src/tests/test_main.py'], true, true)
+    testCreatorPythonHas(text, apiParts)
+    testCreatorPythonHas(text, mainParts)
+    testCreatorPythonHas(text, licenseParts)
+    testCreatorPythonHas(text, ['\n- Write unit tests in `src/tests/test_my_package.py` and `src/tests/test_main.py` with `unittest` - every\n'])
+endfunction
+unittestRunTest('testCreatorPythonFileSPEC')
