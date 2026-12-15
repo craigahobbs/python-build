@@ -18,8 +18,9 @@ development.
 
 python-build packages are [Responsibly Maintained](https://craigahobbs.github.io/responsible-maintenance/)
 by default: `make commit` fails below 100% branch coverage and on any pylint message, the test
-runner is Python's own, and the build's few development dependencies are kept at their latest
-versions. See [Responsible Maintenance](#responsible-maintenance).
+runner is Python's own, the build's few development dependencies are kept at their latest versions,
+and no package is installed until it has been released for seven days. See
+[Responsible Maintenance](#responsible-maintenance).
 
 
 ## Contents
@@ -124,7 +125,9 @@ delete unused code. A python-build package starts at the limit of each one the b
 - **100% unit test coverage** - [make cover](#cover) measures branch coverage and fails below 100%.
 - **Minimize total dependencies** - tests run with Python's built-in unittest. The build installs
   only coverage and pylint (and Sphinx, if you document with it) into a virtual environment that is
-  separate from your package's own dependencies. Each is pinned to its latest release series.
+  separate from your package's own dependencies. Each is pinned to its latest release series. No
+  package release is installed - the build's or yours, at any depth - until it has been released for
+  seven days (see `RELEASE_AGE` in [Make Variables](#make-variables)).
 - **Pedantic static analysis** - [make lint](#lint) runs pylint on all source, tests included, and
   fails on any message.
 - **Delete unused code** - the coverage and lint gates find it; deleting it is up to you.
@@ -286,6 +289,16 @@ The following variables are supported:
 - `PIP_ARGS` - The pip tool's global command line arguments. Default is "-q --disable-pip-version-check".
 
 - `PIP_INSTALL_ARGS` - The pip install command's command line arguments. Default is "--progress-bar off --no-compile".
+
+- `RELEASE_AGE` - The minimum age, in days, of an installed package release (pip's "--uploaded-prior-to").
+  Default is "7". A requirement installs its newest final release that is old enough, and the install
+  fails if there is none. If empty, the latest releases are installed. pip 26.1 or later applies it -
+  an older pip installs the latest releases. The package index must provide upload times, as PyPI
+  does - the install fails for one that doesn't.
+
+- `RELEASE_AGE_EXCLUDE` - The requirements that are exempt from `RELEASE_AGE` - for example, the
+  packages you maintain yourself. They are installed first, without their dependencies - an exempt
+  package's own dependencies are not exempt.
 
 - `COVERAGE_VERSION` - The [coverage](https://pypi.org/project/coverage) package version.
 
@@ -467,6 +480,16 @@ The following make variables are supported:
 - `PIP_ARGS` - The pip tool's global command line arguments. Default is "-q --disable-pip-version-check".
 
 - `PIP_INSTALL_ARGS` - The pip install command's command line arguments. Default is "--progress-bar off --no-compile".
+
+- `RELEASE_AGE` - The minimum age, in days, of an installed package release (pip's "--uploaded-prior-to").
+  Default is "7". A requirement installs its newest final release that is old enough, and the install
+  fails if there is none. If empty, the latest releases are installed. pip 26.1 or later applies it -
+  an older pip installs the latest releases. The package index must provide upload times, as PyPI
+  does - the install fails for one that doesn't.
+
+- `RELEASE_AGE_EXCLUDE` - The requirements that are exempt from `RELEASE_AGE` - for example, the
+  packages you maintain yourself. They are installed first, without their dependencies - an exempt
+  package's own dependencies are not exempt.
 
 - `PYTHON_IMAGE` - The Python image for the `USE_DOCKER` and `USE_PODMAN` options. Default is "python:3".
   Must be defined prior to the inclusion of `Makefile.tool`.

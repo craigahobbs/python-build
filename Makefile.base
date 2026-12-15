@@ -44,6 +44,13 @@ endif
 PIP_ARGS ?= -q --disable-pip-version-check
 PIP_INSTALL_ARGS ?= --progress-bar off --no-compile
 
+# The minimum age, in days, of an installed package release (empty to install the latest), and the requirements that
+# are exempt from it - they are installed first, without their dependencies. pip 26.1 or later applies it; an older
+# pip installs the latest.
+RELEASE_AGE ?= 7
+RELEASE_AGE_EXCLUDE ?=
+PIP_RELEASE_AGE = $(if $(RELEASE_AGE),env PIP_UPLOADED_PRIOR_TO=P$(RELEASE_AGE)D PIP_ONLY_FINAL=:all: )
+
 # Python unittest
 UNITTEST_ARGS ?= -v
 
@@ -59,7 +66,7 @@ COVERAGE_ARGS ?= --branch
 COVERAGE_REPORT_ARGS ?= --fail-under 100
 
 # pylint
-PYLINT_VERSION ?= 4.2.*
+PYLINT_VERSION ?= 4.1.*
 PYLINT_ARGS ?= -j 0
 
 # sphinx
@@ -124,7 +131,8 @@ else ifneq '$$(USE_PODMAN)' ''
 	if [ "$$$$(podman images -q $(strip $(1)))" = "" ]; then podman pull -q $(strip $(1)); fi
 endif
 	$$(call VENV_RUN_FN, $(1)) python3 -m venv --without-pip build/venv/$(call IMAGE_NAME_FN, $(1))$(strip $(3))
-	$$(call VENV_RUN_FN, $(1)) python3 -m pip --python build/venv/$(call IMAGE_NAME_FN, $(1))$(strip $(3)) $$(PIP_ARGS) install $$(PIP_INSTALL_ARGS) $(strip $(2))
+	$$(if $$(and $$(RELEASE_AGE),$$(RELEASE_AGE_EXCLUDE)),$$(call VENV_RUN_FN, $(1)) python3 -m pip --python build/venv/$(call IMAGE_NAME_FN, $(1))$(strip $(3)) $$(PIP_ARGS) install $$(PIP_INSTALL_ARGS) --no-deps $$(RELEASE_AGE_EXCLUDE))
+	$$(call VENV_RUN_FN, $(1)) $$(PIP_RELEASE_AGE)python3 -m pip --python build/venv/$(call IMAGE_NAME_FN, $(1))$(strip $(3)) $$(PIP_ARGS) install $$(PIP_INSTALL_ARGS) $(strip $(2))
 	touch $$@
 endef
 $(eval $(call VENV_RULE_FN, $(firstword $(PYTHON_IMAGES)), -e . $$(TESTS_REQUIRE)$(if $(UNITTEST_PARALLEL), unittest-parallel=="$$(UNITTEST_PARALLEL_VERSION)") \

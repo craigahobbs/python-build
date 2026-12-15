@@ -74,7 +74,10 @@ $(eval $(call TEST_RULE, commit-overrides, commit \
   SPHINX_ARGS='--bogus-sphinx-arg' \
   SPHINX_DOC='bogus-sphinx-doc' \
   TESTS_REQUIRE='"foobar >= 1.0"' \
+  RELEASE_AGE='99' \
+  RELEASE_AGE_EXCLUDE='"bogus-exclude >= 1.0"' \
 ))
+$(eval $(call TEST_RULE, commit-release-age-none, commit RELEASE_AGE= RELEASE_AGE_EXCLUDE=bogus-exclude))
 $(eval $(call TEST_RULE, commit-overrides-unittest-parallel, commit \
   UNITTEST_PARALLEL_VERSION='bogus-unittest-parallel-version' \
   UNITTEST_PARALLEL_ARGS='--bogus-unittest-parallel-arg' \
@@ -106,6 +109,8 @@ $(eval $(call TEST_RULE, test-unittest-parallel-2, test))
 $(eval $(call TEST_RULE, tool-clean, clean))
 $(eval $(call TEST_RULE, tool-commit, commit))
 $(eval $(call TEST_RULE, tool-commit-2, commit))
+$(eval $(call TEST_RULE, tool-commit-release-age, commit RELEASE_AGE=99 RELEASE_AGE_EXCLUDE=bogus-exclude))
+$(eval $(call TEST_RULE, tool-commit-release-age-none, commit RELEASE_AGE= RELEASE_AGE_EXCLUDE=bogus-exclude))
 $(eval $(call TEST_RULE, tool-commit-use-docker, commit USE_DOCKER=1))
 $(eval $(call TEST_RULE, tool-commit-use-podman, commit USE_PODMAN=1))
 $(eval $(call TEST_RULE, tool-help))
