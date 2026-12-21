@@ -22,13 +22,6 @@ endif
 PIP_ARGS ?= -q --disable-pip-version-check
 PIP_INSTALL_ARGS ?= --progress-bar off --no-compile
 
-# The minimum age, in days, of an installed package release (empty to install the latest), and the requirements that
-# are exempt from it - they are installed first, without their dependencies. pip 26.1 or later applies it; an older
-# pip installs the latest.
-RELEASE_AGE ?= 7
-RELEASE_AGE_EXCLUDE ?=
-PIP_RELEASE_AGE = $(if $(RELEASE_AGE),env PIP_UPLOADED_PRIOR_TO=P$(RELEASE_AGE)D PIP_ONLY_FINAL=:all: )
-
 # Python virtual environment
 DEFAULT_VENV_DIR := build/env
 DEFAULT_VENV_BIN := $(strip $(PYTHON_RUN) $(DEFAULT_VENV_DIR)/bin)
@@ -84,6 +77,5 @@ gh-pages:
 
 $(DEFAULT_VENV_BUILD):
 	$(PYTHON_RUN) python3 -m venv --without-pip $(DEFAULT_VENV_DIR)
-	$(if $(and $(RELEASE_AGE),$(RELEASE_AGE_EXCLUDE)),$(PYTHON_RUN) python3 -m pip --python $(DEFAULT_VENV_DIR) $(PIP_ARGS) install $(PIP_INSTALL_ARGS) --no-deps $(RELEASE_AGE_EXCLUDE))
-	$(PYTHON_RUN) $(PIP_RELEASE_AGE)python3 -m pip --python $(DEFAULT_VENV_DIR) $(PIP_ARGS) install $(PIP_INSTALL_ARGS) $(TESTS_REQUIRE)
+	$(PYTHON_RUN) python3 -m pip --python $(DEFAULT_VENV_DIR) $(PIP_ARGS) install $(PIP_INSTALL_ARGS) $(TESTS_REQUIRE)
 	touch $@

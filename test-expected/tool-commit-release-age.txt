@@ -1,6 +1,0 @@
-python3 -m venv --without-pip build/env
-python3 -m pip --python build/env -q --disable-pip-version-check install --progress-bar off --no-compile --no-deps bogus-exclude
-env PIP_UPLOADED_PRIOR_TO=P99D PIP_ONLY_FINAL=:all: python3 -m pip --python build/env -q --disable-pip-version-check install --progress-bar off --no-compile bogus-tool
-touch build/env.build
-build/env/bin/bogus-tool test
-build/env/bin/bogus-tool lint
