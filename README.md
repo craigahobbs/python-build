@@ -200,7 +200,12 @@ make test TEST=tests.test_module_name
 
 ### lint
 
-Run pylint on all Python source code under the "src" directory.
+Run pylint on all Python source code under the "src" directory. To lint other directories, add them to
+`PYLINT_ARGS` following the base makefile include:
+
+~~~ make
+PYLINT_ARGS := $(PYLINT_ARGS) tools/
+~~~
 
 ### doc
 
@@ -209,10 +214,26 @@ variable). The HTML documentation index is located at "build/doc/html/index.html
 
 ### cover
 
-Run unit tests with coverage. By default, "make cover" fails if coverage is if coverage is less than 100%. The
-coverage report lists the lines and branches that aren't covered (if `UNITTEST_PARALLEL` is set, only
-the HTML report does). The HTML coverage report index is located at "build/coverage/index.html".
- index is located at "build/coverage/index.html".
+Run unit tests with coverage of the "src" directory. By default, "make cover" fails if coverage is
+less than 100%. The coverage report lists the lines and branches that aren't covered, and the HTML
+coverage report index is located at "build/coverage/index.html".
+
+A directory under "src" must have an "\_\_init\_\_.py" file. Otherwise, coverage doesn't report the
+directory's files that the tests don't import.
+
+To cover other directories, add them to `COVERAGE_ARGS` following the base makefile include. Only the
+last `--source` is used, so include "src/":
+
+~~~ make
+COVERAGE_ARGS := $(COVERAGE_ARGS) --source src/,tools/
+~~~
+
+If `UNITTEST_PARALLEL` is set, only the HTML report lists what isn't covered. To cover other
+directories, add them to `UNITTEST_PARALLEL_COVERAGE_ARGS` instead:
+
+~~~ make
+UNITTEST_PARALLEL_COVERAGE_ARGS := $(UNITTEST_PARALLEL_COVERAGE_ARGS) --coverage-source=tools/
+~~~
 
 The `TEST` make variable is supported as described in the [test](#test) target above.
 
