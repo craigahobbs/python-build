@@ -77,6 +77,7 @@ Fixtures set `PYTHON_IMAGES := python:3.X python:3.Y`, but without `USE_DOCKER` 
 - `VENV_RULE_FN` — one venv per image under `build/venv/<image-name>` with a `.build` marker.
 - `VENV_COMMAND_FN` — per-image phony (e.g. `test-python-3-13`) plus aggregate (`test`). `IMAGE_NAME_FN` maps `python:3.13` → `python-3-13`.
 - First image is the default: `cover`, `lint`, `doc`, and `publish` run only there; other images run tests only. A separate `-util` venv holds build, twine, and simple-git-changelog.
+- Every `cover` recipe names `src/` as the coverage source (`--source`, or unittest-parallel's `--coverage-source`). Without it, a module that no test imports isn't in the report, and the 100% gate passes. Do not drop that.
 - `publish-<default-image>-util` depends on `commit` so parallel `make -j publish` cannot upload before tests finish. Do not drop that.
 - Recipe bodies pass through `$(call)` / `$(eval)`: `$$` defers one expansion level, `$$$$` two. This is the easiest thing to break.
 - Pre-include variables (`PYTHON_IMAGES`, `SPHINX_DOC`, `GHPAGES_SRC`, `UNITTEST_PARALLEL`, …) are read at include time. Changing when they are expanded can silently ignore consumer Makefiles.

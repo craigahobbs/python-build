@@ -162,7 +162,7 @@ ifneq '$$(TEST)' ''
 	$(1)/$(VENV_PYTHON) -m coverage html -d build/coverage
 	$(1)/$(VENV_PYTHON) -m coverage report $$(COVERAGE_REPORT_ARGS)
 else ifneq '$$(UNITTEST_PARALLEL)' ''
-	$(1)/$(VENV_PYTHON) -W error -m unittest_parallel -t src/ -s src/tests/ $$(UNITTEST_PARALLEL_ARGS) --coverage-html=build/coverage $$(UNITTEST_PARALLEL_COVERAGE_ARGS)
+	$(1)/$(VENV_PYTHON) -W error -m unittest_parallel -t src/ -s src/tests/ $$(UNITTEST_PARALLEL_ARGS) --coverage-source=src/ --coverage-html=build/coverage $$(UNITTEST_PARALLEL_COVERAGE_ARGS)
 else
 	$(1)/$(VENV_PYTHON) -W error -m coverage run --source src/ $$(COVERAGE_ARGS) -m unittest discover -t src/ -s src/tests/ $$(UNITTEST_ARGS)
 	$(1)/$(VENV_PYTHON) -m coverage html -d build/coverage
