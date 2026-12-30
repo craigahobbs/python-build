@@ -3,4 +3,4 @@ python3 -m pip --python build/venv/system -q --disable-pip-version-check install
 touch build/venv/system.build
 build/venv/system/bin/python3 -W error -m coverage run --source src/ --branch -m unittest discover -t src/ -s src/tests/ -v
 build/venv/system/bin/python3 -m coverage html -d build/coverage
-build/venv/system/bin/python3 -m coverage report --fail-under 100
+build/venv/system/bin/python3 -m coverage report --fail-under 100 --show-missing

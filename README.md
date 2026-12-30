@@ -209,8 +209,10 @@ variable). The HTML documentation index is located at "build/doc/html/index.html
 
 ### cover
 
-Run unit tests with coverage. By default, "make cover" fails if coverage is less than 100%. The HTML
-coverage report index is located at "build/coverage/index.html".
+Run unit tests with coverage. By default, "make cover" fails if coverage is if coverage is less than 100%. The
+coverage report lists the lines and branches that aren't covered (if `UNITTEST_PARALLEL` is set, only
+the HTML report does). The HTML coverage report index is located at "build/coverage/index.html".
+ index is located at "build/coverage/index.html".
 
 The `TEST` make variable is supported as described in the [test](#test) target above.
 
@@ -291,7 +293,8 @@ The following variables are supported:
 
 - `COVERAGE_ARGS` - The coverage tool's command line arguments. Default is "--branch".
 
-- `COVERAGE_REPORT_ARGS` - The coverage report tool's command line arguments. Default is "--fail-under 100".
+- `COVERAGE_REPORT_ARGS` - The coverage report tool's command line arguments. Default is
+  "--fail-under 100 --show-missing".
 
 - `PYLINT_VERSION` - The [pylint](https://pypi.org/project/pylint) package version.
 

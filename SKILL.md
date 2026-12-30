@@ -47,7 +47,7 @@ Run from the consumer repo root. `make` creates venvs under `build/venv/` and in
 | --- | --- |
 | `make test` | unittest (`-W error`) on each `PYTHON_IMAGES` image |
 | `make lint` | pylint on `src` (default image only) |
-| `make cover` | branch coverage on the default image; **fails under 100%** unless the Makefile overrides `COVERAGE_REPORT_ARGS` |
+| `make cover` | branch coverage on the default image; **fails under 100%** unless the Makefile overrides `COVERAGE_REPORT_ARGS`. The report's `Missing` column lists what isn't covered - lines (`12-14`) and branches (`12->15`) |
 | `make commit` | `test` + `lint` + `doc` + `cover` — the quality gate |
 | `make clean` | `build/`, `dist/`, `.coverage`, egg-info, `__pycache__` (consumer stubs also remove the downloads) |
 | `make superclean` | `clean` plus pulled container images |
@@ -66,7 +66,7 @@ Default `make` uses the system Python. Multi-version: `make commit USE_DOCKER=1`
 
 A stale venv fails every target with `build/venv/system/bin/python3: No such file or directory` (`Error 127`): the system Python was upgraded or moved out from under it. The venv's `build/venv/*.build` stamp outlives the interpreter, so `make` never rebuilds it on its own. Run `make clean`, then rerun the target.
 
-HTML coverage: `build/coverage/index.html`.
+HTML coverage: `build/coverage/index.html`. With `UNITTEST_PARALLEL`, the report has no `Missing` column, so look there.
 
 ### Only when asked
 
